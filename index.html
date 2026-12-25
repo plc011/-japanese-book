@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>生活情境日语图解 · 单词背诵</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部全局导航 -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button id="btn-home" class="brand" type="button" title="返回目录">
+          <span class="brand-badge">日</span>
+          <span class="brand-text">
+            <strong>情境日语图解</strong>
+            <small>单词背诵与自测</small>
+          </span>
+        </button>
+
+        <div class="topbar-actions">
+          <button id="btn-favorites-nav" class="nav-pill" type="button">
+            <span>★ 收藏</span>
+            <span id="nav-favorite-count" class="count-badge amber">0</span>
+          </button>
+          <button id="btn-mistakes-nav" class="nav-pill" type="button">
+            <span>错题本</span>
+            <span id="nav-mistake-count" class="count-badge">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+      <!-- 视图 1：目录首页 -->
+      <section id="view-home" class="view active">
+        <div class="hero-summary">
+          <div class="stat-card">
+            <span class="stat-label">已收录词汇</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">已掌握</span>
+            <strong id="stat-mastered" class="stat-value accent-green">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">收藏难词</span>
+            <strong id="stat-favorites" class="stat-value accent-amber">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">待攻克错题</span>
+            <strong id="stat-mistakes" class="stat-value accent-pink">0</strong>
+          </div>
+        </div>
+
+        <div id="catalog-container" class="category-grid"></div>
+      </section>
+
+      <!-- 视图 1.5：大单元详情（子单元列表） -->
+      <section id="view-category" class="view">
+        <div class="view-header">
+          <button id="category-back" class="btn-ghost" type="button">← 返回首页</button>
+          <div class="view-title-group">
+            <span id="category-badge" class="cat-tag"></span>
+            <h1 id="category-title"></h1>
+          </div>
+        </div>
+
+        <div id="category-overview" class="category-overview"></div>
+        <div id="subunits-container" class="unit-grid"></div>
+      </section>
+
+      <!-- 视图 2：学习模式（原书图解 + 词表速览） -->
+      <section id="view-study" class="view">
+        <div class="view-header">
+          <button id="study-back" class="btn-ghost" type="button">← 返回单元列表</button>
+          <div class="view-title-group">
+            <span id="study-cat-tag" class="cat-tag"></span>
+            <h1 id="study-title"></h1>
+          </div>
+          <button id="btn-go-quiz" class="btn-primary" type="button">
+            背得差不多了，开始练习 →
+          </button>
+        </div>
+
+        <!-- 图解切换与布局控制 -->
+        <div class="study-toolbar">
+          <div id="page-tabs" class="segmented-control"></div>
+          <div class="toolbar-right">
+            <button id="btn-dual-toggle" class="btn-outline desktop-only" type="button">
+              双页并排
+            </button>
+            <span class="hint-text">点击图片可放大查看小字假名</span>
+          </div>
+        </div>
+
+        <!-- 原书图解展示区 -->
+        <div id="study-images-wrap" class="study-images-wrap"></div>
+
+        <!-- 可折叠词表速览（带语音朗读） -->
+        <div class="vocab-drawer">
+          <button id="btn-toggle-wordlist" class="drawer-header" type="button" aria-expanded="false">
+            <span>本单元词表速览（点击喇叭听发音）</span>
+            <span id="wordlist-toggle-icon">展开 ▾</span>
+          </button>
+          <div id="study-wordlist" class="wordlist-grid hidden"></div>
+        </div>
+
+        <div class="bottom-cta">
+          <button id="btn-go-quiz-bottom" class="btn-primary btn-lg" type="button">
+            进入练习模式（看中文选假名）→
+          </button>
+        </div>
+      </section>
+
+      <!-- 视图 3：练习模式 -->
+      <section id="view-quiz" class="view">
+        <div class="view-header quiz-header">
+          <button id="quiz-back" class="btn-ghost" type="button">← 退出练习</button>
+          <div class="quiz-meta">
+            <span id="quiz-unit-label" class="quiz-unit-label"></span>
+            <span id="quiz-progress-text" class="quiz-progress-text">1 / 20</span>
+          </div>
+          <div class="quiz-controls">
+            <button id="btn-rate-toggle" class="btn-chip" type="button" title="切换日语朗读语速">
+              语速 1.0x
+            </button>
+            <button id="btn-autoplay-toggle" class="btn-chip active" type="button" title="答题后自动朗读日语">
+              自动朗读: 开
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="quiz-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <!-- 题目卡片 -->
+        <div id="quiz-card" class="quiz-card">
+          <div class="prompt-area">
+            <span class="prompt-eyebrow">请选择对应的日语假名读音</span>
+            <div class="prompt-cn-row">
+              <h2 id="quiz-cn" class="prompt-cn"></h2>
+              <span id="quiz-region" class="region-tag"></span>
+            </div>
+          </div>
+
+          <div id="quiz-options" class="options-grid"></div>
+
+          <!-- 答题解析卡 -->
+          <div id="quiz-feedback" class="feedback-card hidden">
+            <div class="feedback-top">
+              <div class="feedback-status-wrap">
+                <span id="feedback-badge" class="feedback-badge"></span>
+                <button id="btn-speak-answer" class="btn-speak" type="button">
+                  🔊 听发音
+                </button>
+              </div>
+              <button id="btn-fav-answer" class="btn-fav" type="button">
+                ☆ 收藏难词
+              </button>
+            </div>
+
+            <div class="feedback-details">
+              <div class="detail-main">
+                <span id="fb-jp" class="fb-jp"></span>
+                <span id="fb-accent" class="accent-pill"></span>
+              </div>
+              <div class="detail-sub">
+                <span id="fb-kana" class="fb-kana"></span>
+              </div>
+            </div>
+
+            <div class="feedback-actions">
+              <button id="btn-next-question" class="btn-primary btn-lg" type="button">
+                下一题 →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结算页 -->
+        <div id="quiz-summary" class="summary-card hidden">
+          <div class="summary-header">
+            <div id="summary-score-ring" class="score-ring">100%</div>
+            <h2>本轮练习完成！</h2>
+            <p id="summary-subtitle" class="summary-subtitle"></p>
+          </div>
+
+          <div class="summary-stats">
+            <div class="summary-stat">
+              <span>答对</span>
+              <strong id="sum-correct" class="accent-green">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>答错</span>
+              <strong id="sum-wrong" class="accent-pink">0</strong>
+            </div>
+            <div class="summary-stat">
+              <span>总题数</span>
+              <strong id="sum-total">0</strong>
+            </div>
+          </div>
+
+          <div id="summary-wrong-section" class="summary-wrong-section hidden">
+            <h3>本轮错题（已自动加入错题本）</h3>
+            <div id="summary-wrong-list" class="mini-word-list"></div>
+          </div>
+
+          <div class="summary-actions">
+            <button id="btn-retry-wrong" class="btn-primary hidden" type="button">
+              只练本轮错题
+            </button>
+            <button id="btn-retry-all" class="btn-outline" type="button">
+              再练一遍
+            </button>
+            <button id="btn-back-study" class="btn-ghost" type="button">
+              返回图解复习
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 4：错题本 -->
+      <section id="view-mistakes" class="view">
+        <div class="view-header">
+          <button id="mistakes-back" class="btn-ghost" type="button">← 返回目录</button>
+          <div class="view-title-group">
+            <span class="cat-tag">重点复习</span>
+            <h1>错题本</h1>
+          </div>
+          <button id="btn-practice-mistakes" class="btn-primary" type="button">
+            开始错题专项练习 →
+          </button>
+        </div>
+
+        <div id="mistakes-empty" class="empty-state hidden">
+          <div class="empty-icon">🎉</div>
+          <h3>目前没有错题</h3>
+          <p>练习中答错的单词会自动收录到这里，方便你集中重刷。</p>
+          <button id="btn-empty-home" class="btn-primary" type="button">去选个单元练习</button>
+        </div>
+
+        <div id="mistakes-list" class="mistakes-list"></div>
+      </section>
+
+      <!-- 视图 5：收藏夹 -->
+      <section id="view-favorites" class="view">
+        <div class="view-header">
+          <button id="favorites-back" class="btn-ghost" type="button">← 返回目录</button>
+          <div class="view-title-group">
+            <span class="cat-tag amber">重点难词</span>
+            <h1>我的收藏</h1>
+          </div>
+          <button id="btn-practice-favorites" class="btn-primary" type="button">
+            开始收藏专项练习 →
+          </button>
+        </div>
+
+        <div id="favorites-empty" class="empty-state hidden">
+          <div class="empty-icon">⭐</div>
+          <h3>还没有收藏任何单词</h3>
+          <p>在学习词表或练习答题后，点击星标即可把难记的词收藏到这里反复刷。</p>
+          <button id="btn-fav-empty-home" class="btn-primary" type="button">去看看词表</button>
+        </div>
+
+        <div id="favorites-list" class="mistakes-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 图片高清放大灯箱 -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-bar">
+      <span id="lightbox-caption" class="lightbox-caption"></span>
+      <div class="lightbox-tools">
+        <button id="lb-zoom-out" class="lb-btn" type="button" title="缩小">−</button>
+        <span id="lb-zoom-level" class="lb-zoom-level">100%</span>
+        <button id="lb-zoom-in" class="lb-btn" type="button" title="放大">+</button>
+        <button id="lb-close" class="lb-btn lb-close" type="button" title="关闭">✕</button>
+      </div>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage">
+      <img id="lightbox-img" src="" alt="图解放大预览" />
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./data/cat01.js"></script>
+  <script src="./data/cat02.js"></script>
+  <script src="./data/cat03.js"></script>
+  <script src="./data/cat04.js"></script>
+  <script src="./data/vocab.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
