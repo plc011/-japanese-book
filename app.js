@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "jp_vocab_progress_v1";
+  const OFFLINE_CACHE_NAME = "jp-vocab-offline-v1";
   const DATA = window.VOCAB_DATA;
 
   // 构建索引
@@ -897,10 +898,280 @@
       .replace(/"/g, "&quot;");
   }
 
+  // ==================== 离线缓存（PWA）与进度备份 ====================
+  const isOfflineCapable =
+    typeof window !== "undefined" &&
+    "caches" in window &&
+    location.protocol !== "file:";
+
+  let offlineDownloading = false;
+
+  function getAllOfflineAssets() {
+    const core = [
+      "./",
+      "./index.html",
+      "./style.css",
+      "./app.js",
+      "./manifest.json",
+      "./data/cat01.js",
+      "./data/cat02.js",
+      "./data/cat03.js",
+      "./data/cat04.js",
+      "./data/vocab.js",
+      "./icons/icon-180.png",
+      "./icons/icon-512.png",
+    ];
+    const imgs = [];
+    for (const cat of DATA.categories) {
+      for (const u of cat.subUnits) {
+        for (const img of u.images || []) {
+          imgs.push(img.src);
+        }
+      }
+    }
+    return Array.from(new Set([...core, ...imgs]));
+  }
+
+  async function registerServiceWorker() {
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      try {
+        await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      } catch {
+        // 忽略注册失败
+      }
+    }
+  }
+
+  async function refreshOfflineStatus() {
+    const assets = getAllOfflineAssets();
+    const total = assets.length;
+    const dot = $("offline-dot");
+    const pill = $("offline-status-pill");
+    const label = $("offline-progress-label");
+    const numEl = $("offline-progress-num");
+    const bar = $("offline-progress-bar");
+    const btn = $("btn-download-offline");
+
+    if (!isOfflineCapable) {
+      dot.classList.add("ready");
+      pill.className = "pill-green";
+      pill.textContent = "本地文件模式";
+      label.textContent = "当前为本地直接打开，天然离线可用";
+      numEl.textContent = `${total} / ${total}`;
+      bar.style.width = "100%";
+      btn.textContent = "已在本地运行（无需下载）";
+      btn.disabled = true;
+      return;
+    }
+
+    try {
+      const cache = await caches.open(OFFLINE_CACHE_NAME);
+      let cachedCount = 0;
+      for (const url of assets) {
+        const hit = await cache.match(url, { ignoreSearch: true });
+        if (hit) cachedCount += 1;
+      }
+      const pct = total ? Math.round((cachedCount / total) * 100) : 0;
+      numEl.textContent = `${cachedCount} / ${total} (${pct}%)`;
+      bar.style.width = `${pct}%`;
+
+      if (cachedCount >= total) {
+        dot.classList.add("ready");
+        pill.className = "pill-green";
+        pill.textContent = "✅ 已离线就绪";
+        label.textContent = "全部图解与词库已缓存至本机";
+        btn.textContent = "重新校验 / 更新离线包";
+      } else {
+        dot.classList.remove("ready");
+        pill.className = "pill-muted";
+        pill.textContent = `未完整缓存 (${pct}%)`;
+        label.textContent = "点击下方按钮下载完整离线包";
+        btn.textContent = cachedCount > 0 ? "继续下载剩余离线资源" : "一键下载全部离线包（约 31MB）";
+      }
+    } catch {
+      pill.textContent = "缓存检测不可用";
+    }
+  }
+
+  async function downloadAllOfflineAssets() {
+    if (!isOfflineCapable || offlineDownloading) return;
+    offlineDownloading = true;
+    const btn = $("btn-download-offline");
+    const label = $("offline-progress-label");
+    const numEl = $("offline-progress-num");
+    const bar = $("offline-progress-bar");
+    const pill = $("offline-status-pill");
+
+    btn.disabled = true;
+    btn.textContent = "正在下载离线包...";
+    pill.className = "pill-muted";
+    pill.textContent = "下载中...";
+
+    const assets = getAllOfflineAssets();
+    const total = assets.length;
+    let done = 0;
+    let failed = 0;
+
+    try {
+      const cache = await caches.open(OFFLINE_CACHE_NAME);
+      const concurrency = 6;
+      let cursor = 0;
+
+      const worker = async () => {
+        while (cursor < total) {
+          const url = assets[cursor++];
+          try {
+            const hit = await cache.match(url, { ignoreSearch: true });
+            if (!hit) {
+              const res = await fetch(url, { cache: "no-cache" });
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              await cache.put(url, res);
+            }
+          } catch {
+            // 重试一次
+            try {
+              const res2 = await fetch(url);
+              if (res2.ok) await cache.put(url, res2);
+              else failed += 1;
+            } catch {
+              failed += 1;
+            }
+          }
+          done += 1;
+          const pct = Math.round((done / total) * 100);
+          label.textContent = `正在缓存离线资源...`;
+          numEl.textContent = `${done} / ${total} (${pct}%)`;
+          bar.style.width = `${pct}%`;
+        }
+      };
+
+      await Promise.all(Array.from({ length: concurrency }, worker));
+
+      if (failed === 0) {
+        showToast("🎉 全部 152 个文件已缓存完成，现在可完全断网使用！");
+      } else {
+        showToast(`缓存完成，有 ${failed} 个文件失败，请再点一次补齐`);
+      }
+    } catch {
+      showToast("离线下载出错，请检查网络后重试");
+    } finally {
+      offlineDownloading = false;
+      btn.disabled = false;
+      await refreshOfflineStatus();
+    }
+  }
+
+  function buildBackupPayload() {
+    return JSON.stringify({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: store,
+    });
+  }
+
+  async function copyBackupCode() {
+    const payload = buildBackupPayload();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(payload);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = payload;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      showToast("已复制备份码，可粘贴到备忘录或微信收藏");
+    } catch {
+      $("backup-input").value = payload;
+      $("backup-input").select();
+      showToast("已填入下方文本框，请手动全选复制");
+    }
+  }
+
+  function exportBackupFile() {
+    const payload = buildBackupPayload();
+    const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `jp-vocab-backup-${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("备份文件已导出");
+  }
+
+  function restoreFromText(raw) {
+    const text = (raw || "").trim();
+    if (!text) {
+      showToast("请先粘贴备份码或选择备份文件");
+      return;
+    }
+    try {
+      const parsed = JSON.parse(text);
+      const incoming = parsed.data || parsed;
+      if (!incoming || typeof incoming !== "object") {
+        throw new Error("invalid");
+      }
+      store = {
+        mastered: incoming.mastered && typeof incoming.mastered === "object" ? incoming.mastered : {},
+        mistakes: incoming.mistakes && typeof incoming.mistakes === "object" ? incoming.mistakes : {},
+        favorites: incoming.favorites && typeof incoming.favorites === "object" ? incoming.favorites : {},
+        settings: {
+          rate: incoming.settings?.rate || 1.0,
+          autoPlay: incoming.settings?.autoPlay !== false,
+        },
+      };
+      saveStore();
+      updateNavBadges();
+      if (currentView === "home") renderHome();
+      else if (currentView === "category" && currentCategoryId) openCategory(currentCategoryId);
+      else if (currentView === "mistakes") renderMistakes();
+      else if (currentView === "favorites") renderFavorites();
+      $("backup-input").value = "";
+      showToast("✓ 学习进度、错题本与收藏已恢复！");
+      closeToolsModal();
+    } catch {
+      showToast("备份内容格式不正确，请确认完整粘贴");
+    }
+  }
+
+  function openToolsModal() {
+    $("tools-modal").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    refreshOfflineStatus();
+  }
+
+  function closeToolsModal() {
+    $("tools-modal").classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
   // ==================== 事件绑定 ====================
   $("btn-home").addEventListener("click", renderHome);
   $("btn-favorites-nav").addEventListener("click", renderFavorites);
   $("btn-mistakes-nav").addEventListener("click", renderMistakes);
+  $("btn-tools-nav").addEventListener("click", openToolsModal);
+  $("btn-tools-close").addEventListener("click", closeToolsModal);
+  $("tools-modal").addEventListener("click", (e) => {
+    if (e.target === $("tools-modal")) closeToolsModal();
+  });
+  $("btn-download-offline").addEventListener("click", downloadAllOfflineAssets);
+  $("btn-copy-backup").addEventListener("click", copyBackupCode);
+  $("btn-export-backup").addEventListener("click", exportBackupFile);
+  $("btn-restore-backup").addEventListener("click", () => restoreFromText($("backup-input").value));
+  $("backup-file-input").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => restoreFromText(String(reader.result || ""));
+    reader.readAsText(file, "utf-8");
+    e.target.value = "";
+  });
 
   // 大单元页事件
   $("category-back").addEventListener("click", renderHome);
@@ -1012,6 +1283,11 @@
 
   // 键盘快捷键
   document.addEventListener("keydown", (e) => {
+    if (!$("tools-modal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeToolsModal();
+      return;
+    }
+
     if (!$("lightbox").classList.contains("hidden")) {
       if (e.key === "Escape") closeLightbox();
       if (e.key === "+" || e.key === "=") {
@@ -1049,5 +1325,7 @@
   });
 
   // 初始化
+  registerServiceWorker();
+  refreshOfflineStatus();
   renderHome();
 })();

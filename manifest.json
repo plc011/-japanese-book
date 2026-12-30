@@ -1,0 +1,25 @@
+{
+  "name": "生活情境日语图解 · 单词背诵",
+  "short_name": "日语图解",
+  "description": "生活情境日语图解大百科配套离线背词与自测软件（4大单元 · 70小单元 · 1408词）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf8f5",
+  "theme_color": "#2b4c7e",
+  "icons": [
+    {
+      "src": "./icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

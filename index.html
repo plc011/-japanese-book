@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2b4c7e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="日语图解" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
   <title>生活情境日语图解 · 单词背诵</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -27,6 +33,10 @@
           <button id="btn-mistakes-nav" class="nav-pill" type="button">
             <span>错题本</span>
             <span id="nav-mistake-count" class="count-badge">0</span>
+          </button>
+          <button id="btn-tools-nav" class="nav-pill nav-pill-icon" type="button" title="离线缓存与进度备份">
+            <span id="offline-dot" class="status-dot"></span>
+            <span>离线/备份</span>
           </button>
         </div>
       </div>
@@ -284,6 +294,70 @@
     </div>
     <div id="lightbox-stage" class="lightbox-stage">
       <img id="lightbox-img" src="" alt="图解放大预览" />
+    </div>
+  </div>
+
+  <!-- 离线缓存 & 进度备份弹窗 -->
+  <div id="tools-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tools-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="tools-modal-title">离线缓存与进度备份</h2>
+        <button id="btn-tools-close" class="modal-close" type="button" title="关闭">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 离线包区块 -->
+        <div class="modal-section">
+          <div class="modal-section-top">
+            <h3>📲 手机离线包（无网也能用）</h3>
+            <span id="offline-status-pill" class="pill-muted">检测中...</span>
+          </div>
+          <p class="modal-desc">
+            提前把全部 4 个大单元词库与 140 张高清图解（约 31MB）缓存到手机本地。缓存完成后，即使回国断网、开飞行模式或无法访问 GitHub，也能秒开刷题听发音。
+          </p>
+          <div class="offline-progress-box">
+            <div class="unit-progress-label">
+              <span id="offline-progress-label">缓存进度</span>
+              <span id="offline-progress-num">0 / 0</span>
+            </div>
+            <div class="progress-track">
+              <div id="offline-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="modal-actions-row">
+            <button id="btn-download-offline" class="btn-primary" type="button">
+              一键下载全部离线包
+            </button>
+          </div>
+          <p class="modal-tip">
+            iPhone 建议：在 Safari 点上方按钮下载完后，点浏览器底部「分享 → <b>添加到主屏幕</b>」，之后从桌面图标打开即可全屏离线使用。
+          </p>
+        </div>
+
+        <!-- 进度备份区块 -->
+        <div class="modal-section">
+          <h3>💾 学习进度与错题本备份</h3>
+          <p class="modal-desc">
+            防止换手机或系统清理缓存丢失记录，可随时把当前掌握进度、错题本和收藏夹复制存到备忘录或微信收藏。
+          </p>
+          <div class="modal-actions-row">
+            <button id="btn-copy-backup" class="btn-outline" type="button">📋 复制备份码</button>
+            <button id="btn-export-backup" class="btn-outline" type="button">⬇️ 导出备份文件</button>
+          </div>
+
+          <div class="restore-box">
+            <label for="backup-input" class="restore-label">恢复进度（粘贴备份码，或选择之前导出的 .json 文件）：</label>
+            <textarea id="backup-input" class="backup-textarea" rows="3" placeholder="在这里粘贴备份码..."></textarea>
+            <div class="modal-actions-row">
+              <button id="btn-restore-backup" class="btn-primary" type="button">恢复进度</button>
+              <label class="btn-outline file-upload-btn">
+                选择备份文件
+                <input id="backup-file-input" type="file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
